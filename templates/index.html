@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Pulse</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Navigation & Quick Stats -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo-container">
+                    <div class="logo-icon">
+                        <i data-lucide="database" class="icon-pulse"></i>
+                    </div>
+                    <div>
+                        <h1>BQ Pulse</h1>
+                        <span class="subtitle">BigQuery Release Tracker</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Global Stats Card -->
+            <div class="stats-panel">
+                <div class="section-title">Overview Stats</div>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <span class="stat-label">Total Updates</span>
+                        <span class="stat-value" id="stat-total">-</span>
+                    </div>
+                    <div class="stat-card category-feature">
+                        <span class="stat-label">Features</span>
+                        <span class="stat-value" id="stat-features">-</span>
+                    </div>
+                    <div class="stat-card category-announcement">
+                        <span class="stat-label">Announcements</span>
+                        <span class="stat-value" id="stat-announcements">-</span>
+                    </div>
+                    <div class="stat-card category-deprecation">
+                        <span class="stat-label">Others</span>
+                        <span class="stat-value" id="stat-others">-</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filter Panel -->
+            <div class="filter-panel">
+                <div class="section-title">Categories Filter</div>
+                <div class="category-filters" id="category-filter-list">
+                    <button class="filter-btn active" data-category="all">
+                        <i data-lucide="grid"></i> All Updates
+                    </button>
+                    <button class="filter-btn" data-category="Feature">
+                        <i data-lucide="sparkles"></i> Features
+                    </button>
+                    <button class="filter-btn" data-category="Announcement">
+                        <i data-lucide="megaphone"></i> Announcements
+                    </button>
+                    <button class="filter-btn" data-category="Deprecation">
+                        <i data-lucide="alert-triangle"></i> Deprecations
+                    </button>
+                    <button class="filter-btn" data-category="Issue">
+                        <i data-lucide="bug"></i> Issues/Fixes
+                    </button>
+                </div>
+            </div>
+
+            <!-- Quick Share Info -->
+            <div class="quick-info-card">
+                <h3><i data-lucide="twitter"></i> Tweet Composer</h3>
+                <p>Select any release note to customize and publish a Tweet instantly. Keep your team updated!</p>
+            </div>
+        </aside>
+
+        <!-- Main Content Feed -->
+        <main class="main-content">
+            <!-- Top Action Header -->
+            <header class="top-header">
+                <div class="search-container">
+                    <i data-lucide="search" class="search-icon"></i>
+                    <input type="text" id="search-input" placeholder="Search updates, keywords, docs links...">
+                </div>
+                
+                <div class="header-actions">
+                    <div id="sync-status" class="sync-status">
+                        <span class="status-dot"></span>
+                        <span class="status-text">Disconnected</span>
+                    </div>
+                    <button id="refresh-btn" class="btn btn-primary" title="Refresh Release Notes">
+                        <i data-lucide="refresh-cw" id="refresh-icon"></i>
+                        <span>Refresh</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Active Filters Info Bar -->
+            <div id="active-filters-bar" class="active-filters-bar hidden">
+                <span class="active-filters-text"></span>
+                <button id="clear-filters-btn" class="btn btn-sm btn-text">Clear All</button>
+            </div>
+
+            <!-- Loader / Loading State -->
+            <div id="feed-loader" class="feed-loader">
+                <div class="spinner"></div>
+                <p>Fetching BigQuery Release Notes from Google Cloud Feed...</p>
+            </div>
+
+            <!-- Error State -->
+            <div id="feed-error" class="feed-error hidden">
+                <i data-lucide="wifi-off"></i>
+                <h3>Unable to Fetch Updates</h3>
+                <p id="error-message">Something went wrong while connecting to the release feed.</p>
+                <button id="retry-btn" class="btn btn-secondary">Try Again</button>
+            </div>
+
+            <!-- Empty State -->
+            <div id="feed-empty" class="feed-empty hidden">
+                <i data-lucide="inbox"></i>
+                <h3>No Release Notes Found</h3>
+                <p>No updates match your search keyword or selected category filter.</p>
+            </div>
+
+            <!-- Feed List -->
+            <div id="releases-feed" class="releases-feed"></div>
+        </main>
+    </div>
+
+    <!-- Floating Selection Action Bar (when updates are checked/selected) -->
+    <div id="floating-actions" class="floating-actions-bar hidden">
+        <div class="floating-info">
+            <span id="selected-count-badge">1</span>
+            <span>update(s) selected</span>
+        </div>
+        <div class="floating-buttons">
+            <button id="deselect-all-btn" class="btn btn-secondary btn-sm">Clear Selection</button>
+            <button id="tweet-selected-btn" class="btn btn-primary">
+                <i data-lucide="twitter"></i> Tweet Selected
+            </button>
+        </div>
+    </div>
+
+    <!-- Twitter Composer Modal -->
+    <div id="tweet-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-title">
+                    <i data-lucide="twitter" style="color: var(--twitter-color);"></i>
+                    <h2>Compose Tweet</h2>
+                </div>
+                <button id="close-modal-btn" class="btn-close">&times;</button>
+            </div>
+            
+            <div class="modal-body">
+                <!-- Select template selector -->
+                <div class="template-selector">
+                    <label>Tweet Template:</label>
+                    <select id="tweet-template-select">
+                        <option value="announcement">🚀 Update Announcement</option>
+                        <option value="summary">📝 Quick Summary</option>
+                        <option value="minimal">🔗 Link Only</option>
+                    </select>
+                </div>
+
+                <div class="editor-container">
+                    <textarea id="tweet-textarea" placeholder="What's happening in BigQuery?"></textarea>
+                    
+                    <!-- Pre-defined hashtags selector -->
+                    <div class="hashtag-helper">
+                        <span class="helper-label">Quick Tags:</span>
+                        <div class="helper-tags">
+                            <span class="tag-toggle" data-tag="#BigQuery">#BigQuery</span>
+                            <span class="tag-toggle" data-tag="#GoogleCloud">#GoogleCloud</span>
+                            <span class="tag-toggle" data-tag="#DataEngineering">#DataEngineering</span>
+                            <span class="tag-toggle" data-tag="#DataAnalytics">#DataAnalytics</span>
+                        </div>
+                    </div>
+
+                    <!-- Character Limit Visual Counter -->
+                    <div class="char-counter-container">
+                        <div class="char-indicator">
+                            <svg class="progress-ring" width="36" height="36">
+                                <circle class="progress-ring__circle-bg" stroke="#23283c" stroke-width="3" fill="transparent" r="14" cx="18" cy="18"/>
+                                <circle id="progress-ring-circle" class="progress-ring__circle" stroke="var(--primary-color)" stroke-width="3" fill="transparent" r="14" cx="18" cy="18"/>
+                            </svg>
+                            <span id="char-number">280</span>
+                        </div>
+                        <span id="char-warning" class="char-warning hidden">Exceeds 280 characters!</span>
+                    </div>
+                </div>
+
+                <!-- Preview Card -->
+                <div class="tweet-preview-card">
+                    <div class="preview-header">
+                        <div class="avatar">BQ</div>
+                        <div>
+                            <div class="display-name">Cloud Explorer <span class="verified-badge"><i data-lucide="badge-check"></i></span></div>
+                            <div class="username">@bq_pulse</div>
+                        </div>
+                    </div>
+                    <div class="preview-content" id="tweet-preview-text">
+                        Drafting your update...
+                    </div>
+                    <div class="preview-footer">
+                        <span><i data-lucide="message-circle"></i> 0</span>
+                        <span><i data-lucide="repeat"></i> 0</span>
+                        <span><i data-lucide="heart"></i> 0</span>
+                        <span><i data-lucide="bar-chart-2"></i> 0</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button id="copy-tweet-btn" class="btn btn-secondary">
+                    <i data-lucide="copy"></i> Copy Text
+                </button>
+                <button id="send-tweet-btn" class="btn btn-primary">
+                    <i data-lucide="external-link"></i> Open X &amp; Post
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
